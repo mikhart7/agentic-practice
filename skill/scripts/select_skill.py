@@ -81,7 +81,8 @@ def rank(queries: list[str], catalog: list[dict], raw: bytes, models_dir: Path, 
         mu = {n: f[n] for n in f}
     for spec in cfg["models"]:
         if not (models_dir / spec["name"] / "model.safetensors").exists():
-            raise SystemExit(f"model {spec['name']} not found in {models_dir}: run scripts/fetch_models.py")
+            raise SystemExit(f"model {spec['name']} not found in {models_dir}: run scripts/fetch_models.py, "
+                             "or pass --models-dir / set SELECT_SKILL_MODELS")
     D = catalog_embeddings(catalog, raw, cfg, models_dir)
     names = [s["name"] for s in cfg["models"]]
     encoders = {s["name"]: Encoder(models_dir / s["name"], s["pooling"], s["max_len"]) for s in cfg["models"]}

@@ -32,4 +32,24 @@ export SELECT_SKILL_LOG=$PWD/skill-calls.jsonl
 python skill/tests/check.py --workdir . --log skill-calls.jsonl
 ```
 
-Харнес и результат прогона: TODO.
+## Харнес: opencode
+[opencode](https://github.com/anomalyco/opencode) 1.19.4 (MIT) с моделью DeepSeek V4.1 Flash через RouterAI (`https://routerai.ru/api/v1`). Навык подключается штатно, как `.opencode/skills/skill-selector/` ([opencode.json](harness/opencode.json), [Dockerfile](harness/Dockerfile)). Агент работает в контейнере, где смонтированы только навык, каталог, веса и свой рабочий каталог задачи. Доступа к файлам оператора у него нет, провайдер получает только задачу и публичный каталог.
+
+```bash
+# ключ: ~/.config/routerai/env (chmod 600) со строкой ROUTERAI_API_KEY=...
+bash skill/tests/harness/run.sh          # результат в results/skill-harness/<время>/
+```
+
+## Результаты
+| Прогон | t1 | t2 | Что произошло |
+|---|---|---|---|
+| [run1](../../results/skill-harness/2026-11-14T1415Z-run1/check.txt) | FAIL | PASS | t1: агент прочитал каталог сам и ответил верно, но без навыка. t2: навык вызван, но агент сначала скачал веса, потому что SKILL.md велел сначала установку. В рабочем каталоге лежал служебный список задач |
+| [run2](../../results/skill-harness/2026-11-14T1421Z/check.txt) | **PASS** | **PASS** | Оба агента загрузили навык, вызвали `select_skill.py`, сверили описание top-1 с запросом и записали ответ |
+
+Что исправлено между прогонами:
+- в SKILL.md описание советует предпочитать навык чтению каталога вручную;
+- порядок «сначала запуск, установка только при ошибке»;
+- пример в SKILL.md больше не совпадает с запросом задачи;
+- у каждой задачи свой рабочий каталог без служебных файлов.
+
+Транскрипты агента лежат рядом с итогом проверки: `transcript-t*.jsonl`.

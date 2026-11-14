@@ -1,6 +1,6 @@
 ---
 name: skill-selector
-description: Pick the right skill, tool or MCP server for a user request from a catalog of many (JSONL with id, name, description). Use when you must choose among dozens of similar skills, or when the request describes the goal without naming the tool.
+description: Pick the right skill, tool or MCP server for a user request from a catalog file (JSONL with id, name, description). Use it whenever you are asked which catalog entry should handle a request, especially among similar skills or when the request does not name the tool. Prefer it to reading the catalog yourself: it is a retrieval model built and evaluated for exactly this choice.
 ---
 
 # Skill selector
@@ -10,29 +10,29 @@ Ranks a skill catalog against a user request and returns the best matches. On a 
 ## When to use
 - A user asks for something, and you have to decide which of many skills, tools or MCP servers should handle it.
 - The catalog has near-duplicates: several Slack servers, several spreadsheet tools, several backup services.
-- The request is indirect and never names the tool. For example, "is anyone testing new treatments for my condition I could join?" needs a clinical-trials search skill.
+- The request is indirect and never names the tool. For example, "blast the release announcement to our whole customer list using the template we made" needs an email-sending service.
 
 ## How to use
-One-time setup, from this skill's directory. It downloads about 660 MB of model weights:
+Run the script from this skill's directory:
+```bash
+python scripts/select_skill.py --catalog path/to/catalog.jsonl --query "the user's request"
+```
+
+Run it first. Do the one-time setup only if it fails with `No module named ...` or `model ... not found`. The setup downloads about 660 MB of model weights:
 ```bash
 pip install -r scripts/requirements.txt
 python scripts/fetch_models.py
 ```
 
-Rank a catalog for one request:
-```bash
-python scripts/select_skill.py --catalog path/to/catalog.jsonl --query "the user's request"
-```
-
 The script prints one JSON line:
 ```json
-{"query": "...", "top": [{"id": "aria-mcp-server", "name": "aria-mcp-server", "score": 5.471}, {"id": "...", "name": "...", "score": 4.046}, {"id": "...", "name": "...", "score": 2.741}]}
+{"query": "...", "top": [{"id": "skill-a", "name": "Skill A", "score": 5.47}, {"id": "skill-b", "name": "Skill B", "score": 4.05}, {"id": "skill-c", "name": "Skill C", "score": 2.74}]}
 ```
 
 Options:
 - `--k N` returns N skills instead of 3.
 - `--queries-file FILE` ranks one request per line, loading the models once. This is much faster for batches.
-- `--models-dir DIR` points to the weights if they are not in `models/` next to `scripts/`.
+- `--models-dir DIR` points to the weights. By default the script uses `$SELECT_SKILL_MODELS` if it is set, otherwise `models/` next to `scripts/`.
 
 **Catalog format:** JSONL, one skill per line, with string fields `id`, `name`, `description`. Other fields are ignored.
 
@@ -43,7 +43,7 @@ Options:
 - When `top[0]` and `top[1]` are near-duplicates (for example, two Slack servers), check their descriptions against the specifics of the request, or ask the user.
 
 ## Errors
-- **`model ... not found`:** run `python scripts/fetch_models.py`, or pass `--models-dir`.
+- **`model ... not found`:** run `python scripts/fetch_models.py`, or point to existing weights with `--models-dir` or `SELECT_SKILL_MODELS`.
 - **`missing fields` or `duplicate skill ids`:** fix the catalog file.
 - **Slow first run:** the first run on a new catalog embeds it, about 30–40 s for 200 skills on CPU. The result is cached in `~/.cache/select-skill`; set `SELECT_SKILL_CACHE` to move the cache. After that, a call takes a few seconds, mostly loading the encoders.
 

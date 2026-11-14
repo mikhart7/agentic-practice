@@ -1,0 +1,2 @@
+t1 PASS | skill called: yes, valid id: yes, answer = skill top-1: yes | answer 'aria-mcp-server', expected 'aria-mcp-server' (match)
+t2 PASS | skill called: yes, valid id: yes, answer = skill top-1: yes | answer 'agent-spreadsheet', expected 'agent-spreadsheet' (match)
