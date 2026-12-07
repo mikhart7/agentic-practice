@@ -15,3 +15,7 @@ pool/
 case/assets/models/
 case/campaigns/c1/review_tmp/
 skill/models/
+# сборки r9-02 для замера с дополненными описаниями воспроизводятся build.py
+results/enriched-catalog/build-*/*.npy
+results/enriched-catalog/build-*/*.npz
+results/enriched-catalog/raw/
