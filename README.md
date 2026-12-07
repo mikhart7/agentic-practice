@@ -17,6 +17,31 @@
 ¹ Замер на `train_curve` сорван инфраструктурным сбоем, повторить его train-сервис не дал. Локальный пересчёт тем же кодом ([skill/](skill/SKILL.md)) даёт 0.832, в журнал арены он не входит.
 ² Запросы `train_curve` входили в обучение r10-01, поэтому это не независимая проверка.
 
+![Кривая поиска c1: лучший score на train_curve по числу предложенных решений](results/campaign-1/curve.png)
+
+## Отчёт, результаты прогонов и трейсы
+
+**Отчёт**
+- [docs/evolution.md](docs/evolution.md) — разбор эволюции: кривая и AUC, родословная, ключевые мутации и тупики, абляции, переобучение, что пошло не по плану.
+- [docs/solution.md](docs/solution.md) — итоговое решение: алгоритм, почему работает и где ломается, путь арены к нему.
+- [docs/domain.md](docs/domain.md) — обзор домена; [docs/arena.md](docs/arena.md) — как устроена арена; решения — [docs/adr/](docs/adr/).
+
+**Результаты прогонов**
+
+| Что | Где |
+|---|---|
+| Кампания c1 на арене: журнал, кривая, родословная, снимки 27 кандидатов, итог private | [results/campaign-1/](results/campaign-1/README.md) |
+| Условия кампании и отбор финалистов | [campaign.md](case/campaigns/c1/campaign.md), [selection.md](case/campaigns/c1/selection.md) |
+| Private по стилям запросов, вместе с BM25 | [private/slices.md](results/campaign-1/private/slices.md), [private/summary.json](results/campaign-1/private/summary.json) |
+| Навык в агенте (opencode 1.19.4 + DeepSeek V4.1 Flash): задачи, проверка, итоги | [skill/tests/README.md](skill/tests/README.md); прогоны [run1](results/skill-harness/2026-11-14T1415Z-run1/check.txt) и [run2](results/skill-harness/2026-11-14T1421Z/check.txt) |
+| Дополнительно, вне арены (2026-12-07): r9-02 на описаниях, дополненных LLM | [results/enriched-catalog/](results/enriched-catalog/README.md) |
+| Подготовка: smoke арены, изоляция, проверка данных, замер моделей | [results/smoke/](results/smoke/), [data-review](results/data-review/accept-review.md), [models/bench.md](results/models/bench.md) |
+
+**Трейсы**
+- Поиск: оркестратор — [traces/search/](results/campaign-1/traces/search/); 10 исследователей и 4 ревьюера — [traces/search/subagents/](results/campaign-1/traces/search/subagents/).
+- Подготовка, 2 сессии — [traces/preparation/](results/campaign-1/traces/preparation/); пробный запуск в контейнере — [traces/setup/](results/campaign-1/traces/setup/).
+- Агент в opencode: `transcript-t1.jsonl` и `transcript-t2.jsonl` в папках прогонов [run1](results/skill-harness/2026-11-14T1415Z-run1/) и [run2](results/skill-harness/2026-11-14T1421Z/).
+
 ## Структура
 
 ```
@@ -41,13 +66,15 @@ uv sync --frozen && uv run python case/assets/fetch_models.py
 bash scripts/setup_arena.sh                                    # ~/arena @ a28eee3 + ссылка на кейс
 
 # каталог и данные (каталог закоммичен; public/private — только у оператора)
-python case/dataset/build_catalog.py build                      # тот же каталог побайтово
+python case/dataset/build_catalog.py build                      # пересборка из реестра MCP по закреплённым версиям
+# эталон — закоммиченный case/assets/catalog.jsonl: после снимка 2026-11-02 из реестра удалён
+# io.github.reinartz/gannet-mcp 0.1.0, поэтому сейчас build падает на нём с 404 (остальные 188 версий на месте)
 python case/dataset/generate.py split --seed 1                  # нужен пул у оператора
 python case/dataset/curve_subset.py                             # train_curve
 
 # метрика и baseline
 uv run --no-project --with pytest==8.4.2 python -m pytest case/metric/tests
-python case/eval_local.py --way case/ways/baseline --split case/dataset/train.jsonl
+python case/eval_local.py --way case/ways/baseline --split case/dataset/train_curve.jsonl   # 0.488 (train целиком: 0.508)
 
 # развёртывание, подготовка и поиск — case/deploy/README.md (prompts/prepare.md и prompts/start.md арены)
 
@@ -62,6 +89,12 @@ uv run --no-project --with matplotlib==3.9.2 python results/plot.py results/camp
 uv run --no-project --with-requirements skill/scripts/requirements.txt --with pytest==8.4.2 python -m pytest skill/tests
 uv run --no-project --with-requirements skill/scripts/requirements.txt python skill/scripts/select_skill.py \
   --catalog case/assets/catalog.jsonl --models-dir case/assets/models --query "check my excel for errors"
+
+# навык в агенте: opencode 1.19.4 + DeepSeek V4.1 Flash в контейнере (нужны docker и ~/.config/routerai/env
+# со строкой ROUTERAI_API_KEY=...); задачи и проверка — skill/tests/README.md
+bash skill/tests/harness/run.sh                                  # результат в results/skill-harness/<время>/
+
+# вне арены: r9-02 на дополненных описаниях — команды в results/enriched-catalog/README.md
 ```
 
 ## Модели
@@ -71,5 +104,7 @@ uv run --no-project --with-requirements skill/scripts/requirements.txt python sk
 | Исследователи, ревьюер, подготовка (Claude Code 2.1.318) | Claude Sonnet 5.5, effort high | `claude-sonnet-5-5` | 41 (effort high, проверено на странице AA) | 2026-11-03 |
 | Решатель | без LLM: BM25 и локальные модели из [models.toml](case/assets/models.toml) | ревизии HF закреплены | — | — |
 | Метрика | без модели | — | — | — |
+| Агент для проверки навыка (opencode 1.19.4) | DeepSeek V4.1 Flash через RouterAI | `deepseek/deepseek-v4.1-flash` | 32 (Max) — это и есть порог правила 0-1 | 2026-11-03 |
+| Дополнения описаний, вне арены | Claude Sonnet 5.5 (Claude Code 2.1.318) | `claude-sonnet-5-5` | 41 (effort high) | 2026-11-03 |
 
 Порог правила 0-1 — индекс DeepSeek Flash: у DeepSeek V4.1 Flash 1017 (Max) — 32, у Sonnet 5.5 (High) — 41 ([Artificial Analysis](https://artificialanalysis.ai/models/claude-sonnet-5-5-high), проверено 2026-11-03). Модель и уровень effort фиксируются на всю кампанию ([ADR-0001](docs/adr/0001-methodology.md)).

@@ -1,6 +1,6 @@
 # Проверка изоляции исследователя — 2026-11-03
 
-Контейнер `researcher` из `compose.yaml` арены (`a28eee3`) с [compose.override.yaml](../../case/deploy/compose.override.yaml), образ `ar04a-researcher:local` (Claude Code 2.1.280), `/srv/arena` разложен [stage_srv.sh](../../case/deploy/stage_srv.sh).
+Контейнер `researcher` из `compose.yaml` арены (`a28eee3`) с [compose.override.yaml](https://github.com/mikhart7/agentic-practice/blob/28073a5/case/deploy/compose.override.yaml) (версия на день проверки; позже заменён на [compose.campaign.yaml](../../case/deploy/compose.campaign.yaml)), образ `ar04a-researcher:local` (Claude Code 2.1.280), `/srv/arena` разложен [stage_srv.sh](../../case/deploy/stage_srv.sh).
 
 ```bash
 cd ~/arena && docker compose -f compose.yaml -f $REPO/case/deploy/compose.override.yaml \
